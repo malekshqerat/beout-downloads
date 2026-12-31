@@ -1,0 +1,36 @@
+# Copies the player installers to a release here, checking each file's size.
+name: Publish installers
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and check
+        run: |
+          set -e
+          get() { # path name size
+            for base in https://beouts.lovable.app https://beouts.com; do
+              if curl -fsSL --retry 3 -A "Mozilla/5.0" -o "$2" "$base/__l5e/assets-v1/$1/$2" && [ "$(stat -c %s "$2")" = "$3" ]; then
+                echo "ok $2 from $base"; return 0
+              fi
+              echo "no $2 from $base ($(stat -c %s "$2" 2>/dev/null) bytes)"
+            done
+            return 1
+          }
+          get 084209fc-338b-41ad-b0c5-bbafdaa39408 beOUTConnect.apk 58885474
+          get c11531f7-e6a5-4377-ace6-564449ad084a beOUT_Streams.apk 39167832
+          get 6ba92503-0963-4fcf-9f98-dce8562339bf beOUT-TiviMate.apk 75918061
+          get 37286127-baef-4531-b530-939aa3465bfb beOUT-Player-Setup-1.3.0.exe 26780936
+          sha256sum *.apk *.exe
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view players -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create players -R "$GITHUB_REPOSITORY" --title "beOUT players" --notes "beOUT player installers"
+          gh release upload players *.apk *.exe -R "$GITHUB_REPOSITORY" --clobber
